@@ -1,0 +1,44 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Прогноз топ-10</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{background:#09162a;color:white;font:22px Arial;margin:5% auto;padding:0 6%;max-width:900px}
+h1{font-size:41px;margin:15px 0}small{color:#8ce9fc;font-size:18px}form{display:flex;flex-wrap:wrap;gap:22px;align-items:end;margin:32px 0}
+input,button{display:block;font:24px Arial;border:0;border-radius:6px;padding:13px;margin-top:12px}
+input{width:210px;background:#233856;color:white}button{background:#77edce;color:#07162e;cursor:pointer;font-weight:bold}
+output{display:block;line-height:1.55;border-top:1px solid #506476;padding-top:22px}strong{font-size:31px;color:#77edce}
+</style>
+<small>Counter-Strike / Рейтинг HLTV</small>
+<h1>Попадёт ли команда в топ-10?</h1>
+Прогноз на следующий месяц по текущему рейтингу
+<form><label>Место (1–27)<input id="rank" value="10" inputmode="numeric"></label>
+<label>Очки (50–1079)<input id="pts" value="300" inputmode="numeric"></label>
+<button>Проверить</button></form>
+<output aria-live="polite">Введите место и очки одной команды за один месяц.</output>
+<script>
+const model=/*MODEL*/;
+function probability(x){
+  let sum=0;
+  for(let tree of model.trees){
+    while(Array.isArray(tree)) tree=tree[x[tree[0]]<=tree[1]?2:3];
+    sum+=tree;
+  }
+  return sum/model.trees.length;
+}
+const fmt=x=>(x*100).toFixed(1).replace('.',',');
+const signed=x=>(x>=0?'+':'')+fmt(x);
+document.querySelector('form').onsubmit=e=>{
+  e.preventDefault();
+  const out=document.querySelector('output');
+  const raw=Array.from(document.querySelectorAll('input'),field=>field.value.trim());
+  const [r,p]=raw.map(Number);
+  if(raw.some(x=>!x || !Number.isInteger(Number(x))) || r<1 || r>27 || p<50 || p>1079){
+    out.textContent='Укажите целое место от 1 до 27 и целое число очков от 50 до 1079.';
+    return;
+  }
+  const mean=f=>model.ref.reduce((s,x)=>s+probability(f(x)),0)/model.ref.length;
+  const base=mean(x=>x),score=probability([r,p]);
+  const rankEffect=(mean(x=>[r,x[1]])-base+score-mean(x=>[x[0],p]))/2;
+  out.innerHTML='<strong>'+(score>=model.threshold?'В первой десятке':'Вне первой десятки')+' ('+fmt(score)+' %)</strong><br>Порог решения '+fmt(model.threshold)+' %. Средняя оценка по 100 примерам '+fmt(base)+' %.<br>Вклад места '+signed(rankEffect)+' п. п., вклад очков '+signed(score-base-rankEffect)+' п. п.<br><br><small>Оценка относится к командам с записью в следующем месяце.</small>';
+};
+document.querySelector('form').oninput=()=>document.querySelector('output').textContent='Нажмите «Проверить» для нового прогноза.';
+</script></html>
